@@ -5,6 +5,7 @@ from __future__ import annotations
 import customtkinter as ctk
 
 from services.admin import AdminService
+from services.ao_vivo import AoVivoService
 from services.apostas import ApostasService
 from services.cadastro import CadastroService
 from services.carteira import CarteiraService
@@ -52,6 +53,7 @@ class CassinoApp(ctk.CTk):
         self.cadastro_srv = CadastroService()
         self.carteira_srv = CarteiraService()
         self.apostas_srv = ApostasService()
+        self.ao_vivo_srv = AoVivoService()
         self.relatorios_srv = RelatoriosService()
         self.admin_srv = AdminService()
 
@@ -72,12 +74,21 @@ class CassinoApp(ctk.CTk):
 
     def _mostrar_login(self) -> None:
         self._fechar_menu()
+        if "ao_vivo" in self._telas:
+            self._telas["ao_vivo"].desconectar_silencioso()
+        self.ao_vivo_srv.parar_host()
         if self._shell is not None:
             self._shell.destroy()
             self._shell = None
         self.perfil_atual = None
         self._tela_login = TelaLogin(self, self.cadastro_srv, on_login=self._ao_logar)
         self._tela_login.grid(row=0, column=0, sticky="nsew")
+
+    def destroy(self) -> None:
+        if "ao_vivo" in self._telas:
+            self._telas["ao_vivo"].desconectar_silencioso()
+        self.ao_vivo_srv.parar_host()
+        super().destroy()
 
     def _ao_logar(self, perfil: dict) -> None:
         self.perfil_atual = perfil
@@ -186,6 +197,8 @@ class CassinoApp(ctk.CTk):
             "ao_vivo": TelaMesaAoVivo(
                 self._conteudo,
                 self.apostas_srv,
+                self.ao_vivo_srv,
+                on_saldo_alterado=self._atualizar_barra_superior,
             ),
             "carteira": TelaCarteira(
                 self._conteudo,
@@ -312,7 +325,7 @@ class CassinoApp(ctk.CTk):
         elif destino == "jogar":
             tela.carregar(id_jog, id_jogo=id_jogo)
         elif destino == "ao_vivo":
-            tela.atualizar(id_jog, id_jogo=id_jogo)
+            tela.atualizar(id_jog, id_jogo=id_jogo, nome_jogador=self.perfil_atual["nome"])
         elif destino == "carteira":
             tela.atualizar(id_jog)
         elif destino == "relatorios":
