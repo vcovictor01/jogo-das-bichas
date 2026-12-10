@@ -85,3 +85,14 @@ def buscar_rodada(id_rodada: int) -> dict[str, Any] | None:
     sql = "SELECT * FROM public.rodada WHERE id_rodada = %s"
     with obter_conexao() as conn:
         return conn.execute(sql, (id_rodada,)).fetchone()
+
+
+def remover_rodada_se_vazia(id_rodada: int) -> None:
+    """Remove rodada recem-aberta caso nenhuma aposta tenha sido registrada."""
+    sql = """
+        DELETE FROM public.rodada
+        WHERE id_rodada = %s
+          AND NOT EXISTS (SELECT 1 FROM public.aposta WHERE id_rodada = %s)
+    """
+    with transacao() as (_, cur):
+        cur.execute(sql, (id_rodada, id_rodada))
